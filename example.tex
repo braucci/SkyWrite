@@ -1,0 +1,67 @@
+\documentclass[11pt]{article}
+\usepackage[theme=day, accent=steel, lang=it]{skywrite}
+
+% Intestazioni con i default richiesti (Costruzioni Aeronautiche / prof. B. Raucci).
+% Macchia di caffè automatica sulla prima \section.
+
+\begin{document}
+
+% --- COPERTINA con immagine ---
+\skycover[copertina_velivolo.png]
+  {Resistenza aerodinamica\\ e polare del velivolo}
+  {Monografia didattica di Aerodinamica e Meccanica del volo}
+  {Appunti per gli studenti dell'Istituto Tecnico --- indirizzo Aeronautico}
+  {Prof.\ Biagio Raucci}
+  {21 giugno 2026}
+
+% --- INDICE in pagina separata ---
+\tableofcontents
+\clearpage
+
+% --- PARTE I (inizia in testa pagina; numero grande Garamond) ---
+\skypart{I}{Aerodinamica}{coefficienti e similitudine}
+
+\section{Forze aerodinamiche}
+
+\begin{definition}[Coefficiente di portanza]
+Per un'ala di superficie alare $S$ investita da corrente a velocità $V$ in un
+fluido di densità $\rho$, il coefficiente di portanza è
+\[
+  \CL = \frac{L}{\half\,\rho\,V^{2}\,S}.
+\]
+\end{definition}
+
+\begin{highlight}
+$L = \half\,\rho\,V^{2}\,S\,\CL$
+\end{highlight}
+
+\begin{theorem}[Polare parabolica]
+$\CD = \CDz + \dfrac{\CL^{2}}{\pi\,\AR\,e}$.
+\end{theorem}
+
+\section{Similitudine}
+
+\begin{idea}
+Due flussi sono dinamicamente simili se condividono i numeri adimensionali
+rilevanti: $\Rey$ per il rapporto fra forze d'inerzia e viscose, $\Mach$ per la
+comprimibilità.
+\end{idea}
+
+% --- PARTE II (nuova pagina, numero II grande) ---
+\skypart{II}{Meccanica del volo}{prestazioni}
+
+\section{Volo livellato}
+
+\begin{definition}[Equilibrio in crociera]
+In volo rettilineo uniforme la portanza bilancia il peso e la trazione bilancia
+la resistenza: $L = W$, $T = D$.
+\end{definition}
+
+\begin{ruleset}[Prestazioni di base]
+\begin{itemize}
+  \item Autonomia chilometrica massima al massimo di $\CL/\CD$.
+  \item Velocità di stallo $V_s = \sqrt{2W/(\rho S \CL^{\max})}$.
+\end{itemize}
+\end{ruleset}
+
+\end{document}

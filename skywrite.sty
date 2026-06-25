@@ -1,0 +1,651 @@
+% =====================================================================
+%  skywrite.sty  —  un tema LaTeX per appunti tecnici e di ingegneria
+%  v1.0.0 (2026)  ·  MIT License  ·  Biagio Raucci
+%
+%  Tema autonomo e originale: estetica "tavola da disegno", palette
+%  blu-acciaio/grafite, riquadri tematici con badge-icona, cartiglio
+%  tecnico in frontespizio, intestazioni con filetto, stile pgfplots
+%  coordinato. Pensato per Costruzioni Aeronautiche e materie STEM.
+%
+%  MOTORE :  pdfLaTeX, XeLaTeX o LuaLaTeX (rilevamento automatico).
+%            Su Xe/Lua usa fontspec; su pdfLaTeX usa lmodern + T1.
+%  FONT   :  Latin Modern (incluso in TeX Live), reso identico sui tre motori.
+%
+%  OPZIONI (chiave=valore):
+%     theme = day | night          (default: day)
+%     accent = steel|prussia|teal|copper|violet   (default: steel)
+%     lang  = it | en               (default: it)
+%
+%  USO:  \usepackage[theme=day, accent=steel, lang=it]{skywrite}
+% =====================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{skywrite}[2026/06/25 v1.6.0 Skywrite: tema per appunti tecnici]
+
+% ---------------------------------------------------------------------
+%  Opzioni chiave-valore
+% ---------------------------------------------------------------------
+\RequirePackage{kvoptions}
+\SetupKeyvalOptions{family=SW, prefix=SW@}
+\DeclareStringOption[day]{theme}
+\DeclareStringOption[steel]{accent}
+\DeclareStringOption[it]{lang}
+\DeclareStringOption[lmodern]{font}   % lmodern (default) | garamond
+\DeclareStringOption[tinted]{paper}   % tinted (default, fondo carta) | white
+\DeclareDefaultOption{\PackageWarning{skywrite}{Opzione ignota '\CurrentOption'}}
+\ProcessKeyvalOptions*
+
+% ---------------------------------------------------------------------
+%  Dipendenze
+% ---------------------------------------------------------------------
+% ---------------------------------------------------------------------
+%  Rilevamento del motore: pdfLaTeX  vs  XeLaTeX/LuaLaTeX
+%  - su Xe/Lua usiamo fontspec (font OpenType di sistema);
+%  - su pdfLaTeX usiamo lmodern + T1, tipograficamente equivalente.
+% ---------------------------------------------------------------------
+\RequirePackage{iftex}
+\ifPDFTeX
+  \RequirePackage[T1]{fontenc}
+  \RequirePackage[utf8]{inputenc}
+  \RequirePackage{lmodern}
+  \RequirePackage{textcomp}
+\else
+  \RequirePackage{fontspec}
+\fi
+\RequirePackage{amsmath,amssymb,mathtools}
+\RequirePackage{xcolor}
+\RequirePackage[most]{tcolorbox}
+\RequirePackage{tikz}
+\usetikzlibrary{calc,arrows.meta,decorations.pathreplacing}
+\RequirePackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\RequirePackage{enumitem}
+\RequirePackage{titlesec}
+\RequirePackage{setspace}
+\RequirePackage{microtype}
+\ifPDFTeX\microtypesetup{expansion=false}\fi
+\RequirePackage{array}
+\RequirePackage{tabularx}
+\RequirePackage{booktabs}
+\RequirePackage{fancyhdr}
+\RequirePackage{graphicx}
+\RequirePackage{eso-pic}
+\RequirePackage{coffeestains}
+\RequirePackage{etoolbox}
+\RequirePackage{letltxmacro}
+\RequirePackage{geometry}
+\geometry{a4paper,margin=2.3cm,top=2.6cm,bottom=2.4cm}
+
+% ---------------------------------------------------------------------
+%  Palette base — neutri dipendenti dal tema (day/night)
+% ---------------------------------------------------------------------
+\def\SW@day{day}
+\ifx\SW@theme\SW@day
+  % --- tavola da disegno, giorno ---
+  \definecolor{sw@bg}{HTML}{F5F7FA}
+  \definecolor{sw@panel}{HTML}{ECF0F5}
+  \definecolor{sw@panel2}{HTML}{E1E8F0}
+  \definecolor{sw@ink}{HTML}{1C2733}
+  \definecolor{sw@inkdim}{HTML}{59697A}
+  \definecolor{sw@line}{HTML}{C9D5E1}
+  \def\SW@watermarkop{0.10}
+\else
+  % --- tavola da disegno, notte (blueprint) ---
+  \definecolor{sw@bg}{HTML}{0D151E}
+  \definecolor{sw@panel}{HTML}{14202C}
+  \definecolor{sw@panel2}{HTML}{1A2835}
+  \definecolor{sw@ink}{HTML}{E7EDF3}
+  \definecolor{sw@inkdim}{HTML}{93A3B3}
+  \definecolor{sw@line}{HTML}{283848}
+  \def\SW@watermarkop{0.16}
+\fi
+
+% ---------------------------------------------------------------------
+%  Override "paper=white": fondo pagina e sfondi dei box azzerati a bianco,
+%  per risparmiare toner in stampa. I box restano distinguibili tramite la
+%  barretta colorata laterale e il filetto, non più tramite il riempimento.
+%  (Si applica solo in tema chiaro; in tema notte non avrebbe senso.)
+% ---------------------------------------------------------------------
+\def\SW@white{white}
+\ifx\SW@paper\SW@white
+  \ifx\SW@theme\SW@day
+    \definecolor{sw@bg}{HTML}{FFFFFF}      % pagina bianca
+    \definecolor{sw@panel}{HTML}{FFFFFF}   % box senza fondo (solo barretta+filetto)
+    \definecolor{sw@panel2}{HTML}{FFFFFF}  % banner di parte senza fondo
+    \def\SW@watermarkop{0.10}
+    \def\SW@paperwhite{1}% flag per ritocchi successivi (box con cornice)
+  \else
+    \PackageWarning{skywrite}{paper=white ha effetto solo con theme=day; ignoro}
+  \fi
+\fi
+
+% ---------------------------------------------------------------------
+%  Famiglia di accenti — l'utente sceglie via accent=...
+%  Definiamo macro \sw@A (accento) e \sw@Adeep (variante profonda) e poi
+%  i colori di ruolo dei riquadri.
+% ---------------------------------------------------------------------
+% accenti disponibili (coppia chiaro/profondo, tarati per day; in night
+% vengono schiariti automaticamente con la mescola !infondo)
+\definecolor{sw@steel}{HTML}{2F6BA8}\definecolor{sw@steelD}{HTML}{1F4E79}
+\definecolor{sw@prussia}{HTML}{1F4E79}\definecolor{sw@prussiaD}{HTML}{15395A}
+\definecolor{sw@teal}{HTML}{1F8A82}\definecolor{sw@tealD}{HTML}{14635D}
+\definecolor{sw@copper}{HTML}{B5651D}\definecolor{sw@copperD}{HTML}{8A4A12}
+\definecolor{sw@violet}{HTML}{6A4C93}\definecolor{sw@violetD}{HTML}{4E3670}
+
+\def\SW@setaccent#1#2{\colorlet{accent}{#1}\colorlet{accentdeep}{#2}}
+\def\SW@steel{steel}\def\SW@prussia{prussia}\def\SW@teal{teal}
+\def\SW@copper{copper}\def\SW@violet{violet}
+\ifx\SW@accent\SW@steel    \SW@setaccent{sw@steel}{sw@steelD}\else
+\ifx\SW@accent\SW@prussia  \SW@setaccent{sw@prussia}{sw@prussiaD}\else
+\ifx\SW@accent\SW@teal     \SW@setaccent{sw@teal}{sw@tealD}\else
+\ifx\SW@accent\SW@copper   \SW@setaccent{sw@copper}{sw@copperD}\else
+\ifx\SW@accent\SW@violet   \SW@setaccent{sw@violet}{sw@violetD}\else
+  \PackageWarning{skywrite}{accent '\SW@accent' ignoto; uso 'steel'}%
+  \SW@setaccent{sw@steel}{sw@steelD}\fi\fi\fi\fi\fi
+
+% In night mode rendiamo accenti piu' luminosi per contrasto sul fondo scuro
+\ifx\SW@theme\SW@day\else
+  \colorlet{accent}{accent!72!white}
+  \colorlet{accentdeep}{accentdeep!60!white}
+\fi
+
+% ---------------------------------------------------------------------
+%  Colori di RUOLO dei riquadri (indipendenti dall'accento principale,
+%  così la mappa cromatica resta leggibile qualunque accento si scelga).
+% ---------------------------------------------------------------------
+\ifx\SW@theme\SW@day
+  \definecolor{role@def}{HTML}{3A4F8C}   % definizione  — indaco
+  \definecolor{role@thm}{HTML}{1F4E79}   % teorema      — prussia
+  \definecolor{role@proof}{HTML}{55606B} % dimostrazione— grafite
+  \definecolor{role@ex}{HTML}{1F8A6E}    % esempio       — verde
+  \definecolor{role@idea}{HTML}{B07300}  % intuizione    — ambra
+  \definecolor{role@rule}{HTML}{2F6BA8}  % proprieta'    — acciaio
+  \definecolor{role@note}{HTML}{59697A}  % nota          — ardesia
+  \definecolor{role@warn}{HTML}{B23A2E}  % avvertenza    — rosso mattone
+\else
+  \definecolor{role@def}{HTML}{9AA6E0}
+  \definecolor{role@thm}{HTML}{6FA8DC}
+  \definecolor{role@proof}{HTML}{9FB0BF}
+  \definecolor{role@ex}{HTML}{5FC2A6}
+  \definecolor{role@idea}{HTML}{E3B341}
+  \definecolor{role@rule}{HTML}{6FA8DC}
+  \definecolor{role@note}{HTML}{9FB0BF}
+  \definecolor{role@warn}{HTML}{E8736A}
+\fi
+
+% ---------------------------------------------------------------------
+%  Font  — scelta via opzione  font=lmodern (default) | garamond
+%  Matrice motore × scelta:
+%   • lmodern : Latin Modern su tutti i motori.
+%   • garamond: su Xe/Lua usa EB Garamond (font di sistema) con
+%               LEGATURE STORICHE attive (Ligatures=Historic, più Common e
+%               TeX); su pdfLaTeX usa il pacchetto ebgaramond (legature
+%               standard: le storiche sono una feature OpenType non
+%               disponibile in pdfLaTeX).
+%  Per il corpo sans e mono si resta su Latin Modern, che si accorda bene.
+% ---------------------------------------------------------------------
+\def\SW@garamond{garamond}
+\ifPDFTeX
+  \ifx\SW@font\SW@garamond
+    \RequirePackage{ebgaramond}
+    \IfFileExists{ebgaramond-maths.sty}{\RequirePackage{ebgaramond-maths}}{}
+  \else
+    % lmodern + T1 già attivo: nessun \setmainfont (non esiste in pdfLaTeX).
+  \fi
+\else
+  \ifx\SW@font\SW@garamond
+    \setmainfont{EB Garamond}[
+      Ligatures={Common,Historic,TeX},
+      Numbers={OldStyle,Proportional}]
+    \setsansfont{Latin Modern Sans}
+    \setmonofont{Latin Modern Mono}
+  \else
+    \setmainfont{Latin Modern Roman}
+    \setsansfont{Latin Modern Sans}
+    \setmonofont{Latin Modern Mono}
+  \fi
+\fi
+
+\AtBeginDocument{\pagecolor{sw@bg}\color{sw@ink}}
+\setstretch{1.13}
+
+% ---------------------------------------------------------------------
+%  Font dedicato al NUMERO DI CAPITOLO (Garamond, indipendente dal
+%  font del corpo): EB Garamond su qualunque motore.
+%   • Xe/Lua : \newfontfamily via fontspec.
+%   • pdfLaTeX: famiglia NFSS EBGaramond-TLF (senza caricare il pacchetto
+%               completo, per massima portabilità). Se non disponibile,
+%               ripiega elegantemente sul serif corrente.
+% ---------------------------------------------------------------------
+\ifPDFTeX
+  \IfFileExists{T1EBGaramond-TLF.fd}{%
+    \newcommand{\sw@chapnumfont}{\fontfamily{EBGaramond-TLF}\selectfont}%
+  }{\newcommand{\sw@chapnumfont}{\rmfamily}}%
+\else
+  \IfFontExistsTF{EB Garamond}{%
+    \newfontfamily\sw@chapnumfontfamily{EB Garamond}%
+    \newcommand{\sw@chapnumfont}{\sw@chapnumfontfamily}%
+  }{\newcommand{\sw@chapnumfont}{\rmfamily}}%
+\fi
+
+% etichetta a maiuscoletto spaziato (la spaziatura lettere usa fontspec su
+% Xe/Lua e microtype su pdfLaTeX; entrambe rese ~equivalenti)
+\ifPDFTeX
+  \newcommand{\sw@tag}[1]{{\footnotesize\sffamily\bfseries
+    \textls[160]{\MakeUppercase{#1}}}}
+\else
+  \newcommand{\sw@tag}[1]{{\addfontfeatures{LetterSpace=16.0}%
+    \footnotesize\sffamily\bfseries\MakeUppercase{#1}}}
+\fi
+
+% ---------------------------------------------------------------------
+%  Lessico (i18n):  italiano / inglese
+% ---------------------------------------------------------------------
+\def\SW@it{it}
+\ifx\SW@lang\SW@it
+  \def\sw@L@def{Definizione}\def\sw@L@thm{Teorema}\def\sw@L@proof{Dimostrazione}
+  \def\sw@L@ex{Esempio}\def\sw@L@idea{Intuizione}\def\sw@L@rule{Proprieta}
+  \def\sw@L@note{Nota}\def\sw@L@warn{Attenzione}\def\sw@L@page{p.}
+  % nomi standard LaTeX in italiano (indice, figure, tabelle, ecc.)
+  \AtBeginDocument{%
+    \renewcommand{\contentsname}{Indice}%
+    \renewcommand{\refname}{Riferimenti}%
+    \renewcommand{\figurename}{Figura}%
+    \renewcommand{\tablename}{Tabella}%
+    \renewcommand{\appendixname}{Appendice}%
+    \renewcommand{\abstractname}{Sommario}}%
+\else
+  \def\sw@L@def{Definition}\def\sw@L@thm{Theorem}\def\sw@L@proof{Proof}
+  \def\sw@L@ex{Example}\def\sw@L@idea{Intuition}\def\sw@L@rule{Properties}
+  \def\sw@L@note{Note}\def\sw@L@warn{Warning}\def\sw@L@page{p.}
+\fi
+
+% =====================================================================
+%  ARTE VETTORIALE (TikZ) — identità grafica originale di Skywrite
+%   \swplane{<scala>}{<colore>}   silhouette di velivolo in pianta
+%   \swcompass{<scala>}{<colore>} rosa dei venti schematica (logo)
+% =====================================================================
+% Silhouette di aeroplano vista dall'alto: fusoliera + ali a freccia
+% leggera + piani di coda. Origine al baricentro, muso a destra.
+\newcommand{\swplane}[2]{%
+  \begin{scope}[scale=#1]
+    % fusoliera
+    \fill[#2] (1.15,0) .. controls (0.7,0.085) and (-0.7,0.085) .. (-1.1,0.05)
+                       .. controls (-1.2,0.0) and (-1.2,0.0) .. (-1.1,-0.05)
+                       .. controls (-0.7,-0.085) and (0.7,-0.085) .. (1.15,0) -- cycle;
+    % ala destra/sinistra (a freccia)
+    \fill[#2] (0.18,0.05) -- (-0.35,0.95) -- (-0.55,0.95) -- (-0.18,0.05) -- cycle;
+    \fill[#2] (0.18,-0.05) -- (-0.35,-0.95) -- (-0.55,-0.95) -- (-0.18,-0.05) -- cycle;
+    % piani di coda
+    \fill[#2] (-0.92,0.04) -- (-1.12,0.40) -- (-1.20,0.40) -- (-1.05,0.04) -- cycle;
+    \fill[#2] (-0.92,-0.04) -- (-1.12,-0.40) -- (-1.20,-0.40) -- (-1.05,-0.04) -- cycle;
+  \end{scope}}
+% Rosa dei venti / mirino tecnico (usata come marchietto del titolo)
+\newcommand{\swcompass}[2]{%
+  \begin{scope}[scale=#1, line width=0.9pt, line cap=round]
+    \draw[#2] (0,0) circle (1);
+    \fill[#2] (0,0.98) -- (0.16,0) -- (0,-0.98) -- (-0.16,0) -- cycle;
+    \draw[#2] (-1.18,0)--(1.18,0) (0,-1.18)--(0,1.18);
+    \fill[#2] (0,0) circle (0.07);
+  \end{scope}}
+
+% =====================================================================
+%  RIQUADRI TEMATICI — fabbrica di callout con BADGE-ICONA a pastiglia
+%  Layout originale: barretta colorata a sinistra + titolo con pastiglia
+%  arrotondata che contiene una piccola icona vettoriale e l'etichetta.
+% =====================================================================
+% Wrapper icona: \sw@icon{<colore>}{<disegno tikz>}
+\newcommand{\sw@icon}[2]{%
+  \tikz[baseline=-0.55ex, scale=0.13, line width=0.9pt,
+        line cap=round, line join=round, #1]{#2}}
+
+% --- le otto icone di ruolo (vettoriali, originali) ---
+\newcommand{\swicoDef}{\sw@icon{white}{% libro aperto
+  \draw[white] (-1,-0.7) -- (-1,0.7) .. controls (-0.5,0.95) .. (0,0.7) -- (0,-0.9)
+    .. controls (-0.5,-0.7) .. (-1,-0.7);
+  \draw[white] (1,-0.7) -- (1,0.7) .. controls (0.5,0.95) .. (0,0.7) -- (0,-0.9)
+    .. controls (0.5,-0.7) .. (1,-0.7);}}
+\newcommand{\swicoThm}{\sw@icon{white}{% colonna/architrave
+  \draw[white] (-1,0.95)--(1,0.95); \draw[white] (-1,-0.95)--(1,-0.95);
+  \draw[white] (-0.55,0.8)--(-0.55,-0.8) (0,0.8)--(0,-0.8) (0.55,0.8)--(0.55,-0.8);}}
+\newcommand{\swicoProof}{\sw@icon{white}{% checkmark (QED)
+  \draw[white,line width=1.2pt] (-0.85,0.05)--(-0.2,-0.7)--(0.95,0.8);}}
+\newcommand{\swicoEx}{\sw@icon{white}{% matita
+  \draw[white] (-0.9,-0.9)--(0.55,0.55)--(0.9,0.2)--(-0.55,-1.25)--cycle;
+  \fill[white] (-0.9,-0.9)--(-0.68,-0.68)--(-0.5,-1.08)--cycle;
+  \draw[white] (0.55,0.55)--(0.9,0.2);}}
+\newcommand{\swicoIdea}{\sw@icon{white}{% lampadina
+  \draw[white] (0,0.2) circle (0.85);
+  \draw[white] (-0.38,-0.62)--(-0.38,-1.0) (0.38,-0.62)--(0.38,-1.0);
+  \draw[white] (-0.38,-1.0)--(0.38,-1.0) (-0.2,-1.28)--(0.2,-1.28);}}
+\newcommand{\swicoRule}{\sw@icon{white}{% checklist
+  \draw[white] (-0.95,0.7)--(-0.55,0.7)--(-0.55,0.3)--(-0.95,0.3)--cycle;
+  \draw[white] (-0.9,0.5)--(-0.7,0.34)--(-0.45,0.85);
+  \draw[white] (0.05,0.5)--(1.0,0.5);
+  \draw[white] (-0.95,-0.6)--(-0.55,-0.6)--(-0.55,-1.0)--(-0.95,-1.0)--cycle;
+  \draw[white] (-0.9,-0.8)--(-0.7,-0.96)--(-0.45,-0.45);
+  \draw[white] (0.05,-0.8)--(1.0,-0.8);}}
+\newcommand{\swicoNote}{\sw@icon{white}{% graffetta
+  \draw[white,line width=1.0pt] (0.45,1.05)--(0.45,-0.65)
+    .. controls (0.45,-1.15) and (-0.45,-1.15) .. (-0.45,-0.65)
+    --(-0.45,0.7) .. controls (-0.45,1.0) and (0,1.0) .. (0,0.7)--(0,-0.45);}}
+\newcommand{\swicoWarn}{\sw@icon{white}{% punto esclamativo in triangolo
+  \draw[white] (0,1.0)--(1.05,-0.9)--(-1.05,-0.9)--cycle;
+  \draw[white,line width=1.1pt] (0,0.5)--(0,-0.2);
+  \fill[white] (0,-0.55) circle (0.11);}}
+
+% Fabbrica:  \newcallout{<env>}{<colore-ruolo>}{<icona>}{<etichetta>}
+% Genera un ambiente con argomento opzionale [sottotitolo].
+\newtcolorbox{sw@box}[3]{%
+  enhanced, breakable, sharp corners,
+  colback=sw@panel, coltext=sw@ink, boxrule=0pt, frame hidden,
+  borderline west={3.2pt}{0pt}{#1},
+  left=14pt, right=13pt, top=11pt, bottom=11pt,
+  attach boxed title to top left={xshift=10pt, yshift=-0.5\baselineskip},
+  boxed title style={
+    colback=#1, colframe=#1, sharp corners=all, arc=3pt,
+    boxrule=0pt, left=6pt, right=9pt, top=2.5pt, bottom=2.5pt },
+  fonttitle=\color{white},
+  title={#2\hspace{0.5em}\sw@tag{#3}},
+}
+\newcommand{\newcallout}[4]{%
+  \newenvironment{#1}[1][]{%
+    \begin{sw@box}{#2}{#3}{#4\if\relax\detokenize{##1}\relax\else\fi}%
+    \ifx\relax##1\relax\else\par\nobreak\vskip2pt
+      {\sffamily\bfseries\color{#2}##1}\par\nobreak\vskip4pt\fi
+  }{\end{sw@box}}}
+
+% Istanzia gli otto riquadri standard
+\newcallout{definition}{role@def}{\swicoDef}{\sw@L@def}
+\newcallout{theorem}{role@thm}{\swicoThm}{\sw@L@thm}
+\newcallout{proof}{role@proof}{\swicoProof}{\sw@L@proof}
+\newcallout{example}{role@ex}{\swicoEx}{\sw@L@ex}
+\newcallout{idea}{role@idea}{\swicoIdea}{\sw@L@idea}
+\newcallout{ruleset}{role@rule}{\swicoRule}{\sw@L@rule}
+\newcallout{remark}{role@note}{\swicoNote}{\sw@L@note}
+\newcallout{warning}{role@warn}{\swicoWarn}{\sw@L@warn}
+
+% Formula chiave centrata, con mirino tecnico a margine
+\newtcolorbox{highlight}{%
+  enhanced, breakable, sharp corners,
+  colback=accent!10, colframe=accent, boxrule=0.9pt, arc=2pt,
+  left=34pt, right=12pt, top=11pt, bottom=11pt, halign=center,
+  overlay={\node[anchor=west] at ([xshift=9pt]frame.west)
+    {\tikz{\swcompass{0.16}{accent}}};},
+}
+
+% ---------------------------------------------------------------------
+%  Elenchi
+% ---------------------------------------------------------------------
+\setlist[itemize]{leftmargin=1.4em, itemsep=2.5pt, topsep=3pt,
+  label=\textcolor{accent}{\small\textbullet}}
+\setlist[enumerate]{leftmargin=1.7em, itemsep=2.5pt, topsep=3pt,
+  label=\textcolor{accentdeep}{\sffamily\bfseries\arabic*.}}
+
+% ---------------------------------------------------------------------
+%  Titoli di sezione — numero in pastiglia + filetto
+% ---------------------------------------------------------------------
+\titleformat{\section}
+  {\Large\sffamily\bfseries\color{accentdeep}}
+  {\colorbox{accent}{\color{white}\,\thesection\,}}{0.7em}{}
+  [{\vskip3pt\color{sw@line}\titlerule[1pt]}]
+\titlespacing*{\section}{0pt}{24pt}{10pt}
+\titleformat{\subsection}
+  {\large\sffamily\bfseries\color{accent}}
+  {\textcolor{accentdeep}{\thesubsection}}{0.6em}{}
+\titlespacing*{\subsection}{0pt}{14pt}{5pt}
+
+% ---------------------------------------------------------------------
+%  Banner di parte:  \skypart{<numero>}{<titolo>}{<sottotitolo>}
+%  Ogni parte inizia IN TESTA A UNA NUOVA PAGINA (come un capitolo).
+%  Al posto della silhouette: un grande NUMERO in EB Garamond che
+%  trabocca leggermente dal bordo destro del riquadro, in una tinta
+%  appena più marcata dello sfondo del banner.
+% ---------------------------------------------------------------------
+% colore del numerone e stile del banner di parte.
+% In paper=white il riquadro è bianco: numerone un filo più marcato e
+% una cornice tenue che dia struttura. Definiamo uno stile tcolorbox.
+\ifdefined\SW@paperwhite
+  \colorlet{sw@chapnum}{sw@inkdim!32!white}
+  \tcbset{sw@partstyle/.style={colframe=sw@line, boxrule=0.6pt}}
+\else
+  \colorlet{sw@chapnum}{sw@panel2!72!sw@inkdim}
+  \tcbset{sw@partstyle/.style={boxrule=0pt}}
+\fi
+\newcommand{\skypart}[3]{%
+  \clearpage                      % la parte inizia sempre in cima alla pagina
+  \begingroup
+  \begin{tcolorbox}[enhanced, sharp corners, sw@partstyle,
+      colback=sw@panel2, left=22pt,right=22pt,top=22pt,bottom=22pt,
+      overlay={%
+        % numero grande in Garamond, ancorato a destra e traboccante
+        \node[anchor=east, inner sep=0pt, text=sw@chapnum]
+          at ([xshift=24pt, yshift=-1pt]frame.east)
+          {\sw@chapnumfont\fontsize{96}{96}\selectfont #1};
+      }]
+    {\sffamily\bfseries\color{sw@inkdim}\large PARTE~#1}\\[2pt]
+    {\sffamily\bfseries\color{accentdeep}\fontsize{27}{31}\selectfont #2}\quad
+    {\color{accent}\large #3}
+  \end{tcolorbox}\endgroup\vspace{10pt}%
+  \addcontentsline{toc}{section}{\protect\numberline{}\textsc{Parte #1} — #2}%
+  \par}
+
+% ---------------------------------------------------------------------
+%  Frontespizio:  \skytitle{<titolo>}{<sottotitolo>}{<riga-cartiglio>}
+%  Marchio a rosa-dei-venti in alto, cartiglio tecnico in basso a destra.
+% ---------------------------------------------------------------------
+\newcommand{\skytitle}[3]{%
+  \thispagestyle{empty}
+  % filigrana: velivoli sbiaditi
+  \begin{tikzpicture}[remember picture, overlay]
+    \node[opacity=\SW@watermarkop] at ($(current page.north west)+(4.2,-4.0)$)
+      {\tikz[rotate=18]{\swplane{2.2}{accent}}};
+    \node[opacity=\SW@watermarkop] at ($(current page.south east)+(-4.0,5.0)$)
+      {\tikz[rotate=-30]{\swplane{1.7}{accentdeep}}};
+  \end{tikzpicture}
+  \vspace*{2.2cm}
+  \begin{center}
+    {\tikz{\swcompass{0.9}{accent}}}\\[20pt]
+    {\sffamily\bfseries\color{accentdeep}\fontsize{36}{42}\selectfont #1}\\[12pt]
+    {\sffamily\color{accent}\large #2}\\[14pt]
+    {\color{sw@line}\rule{0.46\textwidth}{0.7pt}}
+  \end{center}
+  \vfill
+  % cartiglio tecnico in basso a destra (stile tavola da disegno)
+  \hfill\begin{tikzpicture}
+    \draw[sw@line, line width=0.7pt] (0,0) rectangle (8.0,1.25);
+    \draw[sw@line, line width=0.7pt] (0,0.625)--(8.0,0.625) (6.1,0)--(6.1,1.25);
+    \node[anchor=west, sw@inkdim, font=\sffamily\scriptsize]
+      at (0.15,0.93) {SKYWRITE · TEMA TECNICO};
+    \node[anchor=west, sw@ink, font=\sffamily\footnotesize\bfseries,
+          text width=5.7cm, align=left]
+      at (0.15,0.30) {#3};
+    \node[anchor=center, sw@inkdim, font=\sffamily\scriptsize]
+      at (7.05,0.93) {SCALA};
+    \node[anchor=center, accent, font=\sffamily\small\bfseries]
+      at (7.05,0.30) {1:1};
+  \end{tikzpicture}
+  \clearpage}
+
+% ---------------------------------------------------------------------
+%  Disegno tecnico di RIPIEGO (blueprint) per la copertina, usato quando
+%  l'utente non fornisce una propria immagine. Vista frontale schematica
+%  di un velivolo con quote, in stile tavola tecnica.
+% ---------------------------------------------------------------------
+\newcommand{\sw@blueprintplane}{%
+  \begin{tikzpicture}[line width=0.5pt, scale=1]
+    \tikzset{q/.style={sw@inkdim, line width=0.3pt}}
+    % linee di quota tratteggiate di sfondo
+    \foreach \y in {0.4,1.2,2.0,2.8,3.6}{\draw[q,dotted] (-5.4,\y)--(5.4,\y);}
+    \foreach \x in {-4.5,-3,-1.5,1.5,3,4.5}{\draw[q,dotted] (\x,0.1)--(\x,3.9);}
+    % fusoliera (sezione frontale)
+    \draw[accentdeep] (0,3.6) ellipse (1.05 and 1.15);
+    \draw[accentdeep] (0,1.4) ellipse (1.25 and 1.6);
+    \draw[accentdeep] (-1.25,1.4)--(-1.05,3.0) (1.25,1.4)--(1.05,3.0);
+    % cabina di pilotaggio (finestrini)
+    \draw[accentdeep] (-0.55,4.05) arc (130:50:0.85);
+    % ali
+    \draw[accentdeep] (-1.2,1.5)--(-5.2,0.65)--(-5.2,0.4)--(-1.15,0.95);
+    \draw[accentdeep] (1.2,1.5)--(5.2,0.65)--(5.2,0.4)--(1.15,0.95);
+    % motori sotto le ali
+    \draw[accentdeep] (-3.5,0.55) ellipse (0.55 and 0.62);
+    \draw[accentdeep] (-3.5,0.55) circle (0.16);
+    \draw[accentdeep] (3.5,0.55) ellipse (0.55 and 0.62);
+    \draw[accentdeep] (3.5,0.55) circle (0.16);
+    % carrelli
+    \draw[accentdeep] (0,0.5)--(0,0.05); \fill[accentdeep] (0,0.05) circle (0.12);
+    \draw[accentdeep] (-1.6,0.7)--(-1.6,0.12);\fill[accentdeep](-1.6,0.12) circle (0.10);
+    \draw[accentdeep] (1.6,0.7)--(1.6,0.12); \fill[accentdeep](1.6,0.12) circle (0.10);
+    % quote esemplificative
+    \draw[q,{Stealth}-{Stealth}] (-5.2,3.8)--(5.2,3.8)
+      node[midway,above,font=\tiny,sw@inkdim]{apertura alare};
+    \draw[q,{Stealth}-{Stealth}] (-5.6,0.4)--(-5.6,3.6)
+      node[midway,left,font=\tiny,sw@inkdim]{$h$};
+    % mini polare in basso a sinistra
+    \begin{scope}[shift={(-5.0,-2.2)}, scale=0.5]
+      \draw[sw@inkdim,-{Stealth}] (0,0)--(0,2.4) node[above,font=\tiny]{$\CL$};
+      \draw[sw@inkdim,-{Stealth}] (0,0)--(4.2,0) node[right,font=\tiny]{$\alpha$};
+      \draw[accent,line width=1pt] (0,0.1) .. controls (2,1.4) and (2.6,2.1) ..
+        (3.0,2.15) .. controls (3.3,2.18) .. (3.6,1.7);
+    \end{scope}
+  \end{tikzpicture}}
+
+% ---------------------------------------------------------------------
+%  COPERTINA (monografia):
+%     \skycover{<titolo>}{<sottotitolo>}{<riga destinatari>}{<autore>}{<data>}
+%  Argomento opzionale [immagine]: percorso a un file da centrare; se
+%  vuoto, usa il disegno tecnico di ripiego. Titolo su piu' righe con \\.
+% ---------------------------------------------------------------------
+\newcommand{\skycover}[6][]{%
+  \begingroup
+  \thispagestyle{empty}
+  \centering
+  \vspace*{1.4cm}
+  % filetto superiore
+  {\color{sw@line}\rule{0.72\textwidth}{0.6pt}}\\[1.0cm]
+  % titolo
+  {\sffamily\bfseries\color{accentdeep}\fontsize{32}{38}\selectfont #2\par}
+  \vspace{0.9cm}
+  % filetto inferiore
+  {\color{sw@line}\rule{0.72\textwidth}{0.6pt}}\\[0.9cm]
+  % sottotitolo in corsivo
+  {\itshape\color{sw@inkdim}\large #3\par}
+  \vspace{1.1cm}
+  % immagine centrale: se il file [#1] esiste lo include, altrimenti
+  % ripiega sul disegno tecnico in TikZ (così compila comunque).
+  {\if\relax\detokenize{#1}\relax
+     \resizebox{0.62\textwidth}{!}{\sw@blueprintplane}%
+   \else
+     \IfFileExists{#1}%
+       {\includegraphics[width=0.78\textwidth]{#1}}%
+       {\resizebox{0.62\textwidth}{!}{\sw@blueprintplane}%
+        \PackageWarning{skywrite}{Immagine di copertina '#1' non trovata;
+          uso il disegno di ripiego. Metti il file accanto al .tex.}}%
+   \fi\par}
+  \vfill
+  % blocco finale: destinatari, autore, data
+  {\sffamily\color{sw@ink}\normalsize #4\par}
+  \vspace{0.7cm}
+  {\sffamily\bfseries\color{accentdeep}\large #5\par}
+  \vspace{0.5cm}
+  {\sffamily\color{sw@inkdim}\small #6\par}
+  \vspace*{1.2cm}
+  \endgroup\clearpage}
+
+% ---------------------------------------------------------------------
+%  Macchia di caffè — AUTOMATICA sulla prima \section del documento.
+%  Una macchia di caffè compare sempre, e solo, sulla pagina in cui
+%  inizia la prima sezione (qualunque essa sia). Non serve alcun comando
+%  manuale. La firma di coffeestains è:
+%     \coffeestainA{opacita}{scala}{rotazione}{dx}{dy}
+%  Per disattivarla in un singolo documento:  \skynocoffee
+% ---------------------------------------------------------------------
+\newif\ifsw@coffee \sw@coffeetrue          % attiva di default
+\newif\ifsw@coffeedone \sw@coffeedonefalse % diventa vero dopo il deposito
+\newcommand{\skynocoffee}{\sw@coffeefalse} % disattivazione opzionale
+% il deposito vero e proprio
+\newcommand{\sw@dropcoffee}{%
+  \coffeestainA{0.85}{1.05}{205}{6.2cm}{6.4cm}}
+% L'aggancio a \@sect viene fatto DOPO hyperref (vedi in fondo al file),
+% perché hyperref ridefinisce \@sect e cancellerebbe un pretocmd anticipato.
+% retrocompatibilità: \skycoffee resta valido come deposito manuale
+\newcommand{\skycoffee}{\sw@dropcoffee\global\sw@coffeedonetrue}
+
+% ---------------------------------------------------------------------
+%  Intestazioni / piè di pagina
+%  Default richiesti: "Costruzioni Aeronautiche" a sinistra,
+%  "prof. B. Raucci" a destra. Ridefinibili con \renewcommand nel documento.
+% ---------------------------------------------------------------------
+\newcommand{\skyheadL}{Costruzioni Aeronautiche}
+\newcommand{\skyheadR}{prof.\ B.\ Raucci}
+\pagestyle{fancy}\fancyhf{}
+\renewcommand{\headrulewidth}{0.6pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{sw@line}\leaders\hrule height0.6pt\hfill}}
+\fancyhead[L]{\sffamily\footnotesize\color{sw@inkdim}\skyheadL}
+\fancyhead[R]{\sffamily\footnotesize\color{sw@inkdim}\skyheadR}
+\fancyfoot[C]{\sffamily\footnotesize\color{accent}\textbullet\ \thepage\ \textbullet}
+
+% ---------------------------------------------------------------------
+%  Collegamenti ipertestuali
+% ---------------------------------------------------------------------
+\RequirePackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=accent, urlcolor=accent, citecolor=accentdeep}
+
+% ---------------------------------------------------------------------
+%  Stile pgfplots coordinato
+% ---------------------------------------------------------------------
+\pgfplotsset{
+  skyaxis/.style={
+    width=0.86\linewidth, height=5.4cm,
+    axis lines=left,
+    axis line style={sw@inkdim, line width=0.7pt},
+    grid=both,
+    major grid style={sw@line, line width=0.4pt},
+    minor grid style={sw@line!50, line width=0.25pt},
+    tick align=outside, tick style={sw@inkdim, line width=0.5pt},
+    every tick label/.append style={sw@inkdim, font=\scriptsize},
+    label style={sw@inkdim, font=\footnotesize},
+    every axis plot/.append style={accent, line width=1.2pt},
+    clip=false,
+  },
+}
+
+% ---------------------------------------------------------------------
+%  Comodità matematiche (notazione aeronautica anglosassone)
+% ---------------------------------------------------------------------
+\newcommand{\dd}{\,\mathrm{d}}
+\newcommand{\ee}{\mathrm{e}}
+\newcommand{\half}{\tfrac{1}{2}}
+\newcommand{\CL}{C_{L}}
+\newcommand{\CD}{C_{D}}
+\newcommand{\CDz}{C_{D_{0}}}
+\newcommand{\CM}{C_{M}}
+\newcommand{\AR}{\mathit{AR}}
+\newcommand{\W}{W}
+\newcommand{\Rey}{\mathit{Re}}
+\newcommand{\Mach}{\mathit{Ma}}
+\DeclareMathOperator{\sgn}{sgn}
+\providecommand{\qed}{\hfill\ensuremath{\color{accentdeep}\blacksquare}}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{C}{>{$}c<{$}}
+
+% ---------------------------------------------------------------------
+%  Aggancio del caffè — eseguito per ULTIMO. titlesec scavalca \@sect, e
+%  hyperref ridefinisce \section; quindi NON ci agganciamo a \@sect. Invece
+%  avvolgiamo \section catturando la forma stellata: il caffè si deposita
+%  solo alla prima \section NON stellata (così indice e \section* sono esclusi).
+% ---------------------------------------------------------------------
+\AtBeginDocument{%
+  \ifsw@coffee
+    \LetLtxMacro\sw@orig@section\section
+    \DeclareRobustCommand{\section}{\@ifstar
+      {\sw@orig@section*}%                      % \section* : nessun caffè
+      {\sw@maybecoffee\sw@orig@section}}%        % \section  : deposita una volta
+    \newcommand{\sw@maybecoffee}{%
+      \ifsw@coffeedone\else
+        \sw@dropcoffee\global\sw@coffeedonetrue
+      \fi}%
+  \fi
+}
+
+\endinput
