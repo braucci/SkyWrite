@@ -238,9 +238,10 @@
 \fi
 
 % ---------------------------------------------------------------------
-%  Lessico (i18n):  italiano / inglese
+%  Lessico (i18n):  italiano / inglese / tedesco
 % ---------------------------------------------------------------------
 \def\SW@it{it}
+\def\SW@de{de}
 \ifx\SW@lang\SW@it
   \def\sw@L@def{Definizione}\def\sw@L@thm{Teorema}\def\sw@L@proof{Dimostrazione}
   \def\sw@L@ex{Esempio}\def\sw@L@idea{Intuizione}\def\sw@L@rule{Proprieta}
@@ -254,9 +255,24 @@
     \renewcommand{\appendixname}{Appendice}%
     \renewcommand{\abstractname}{Sommario}}%
 \else
-  \def\sw@L@def{Definition}\def\sw@L@thm{Theorem}\def\sw@L@proof{Proof}
-  \def\sw@L@ex{Example}\def\sw@L@idea{Intuition}\def\sw@L@rule{Properties}
-  \def\sw@L@note{Note}\def\sw@L@warn{Warning}\def\sw@L@page{p.}
+  \ifx\SW@lang\SW@de
+      \def\sw@L@def{Definition}\def\sw@L@thm{Satz}\def\sw@L@proof{Beweis}
+      \def\sw@L@ex{Beispiel}\def\sw@L@idea{Intuition}\def\sw@L@rule{Eigenschaften}
+      \def\sw@L@note{Bemerkung}\def\sw@L@warn{Achtung}\def\sw@L@page{S.}
+      % deutsche Übersetzung für Namen häufiger Objekte
+      \AtBeginDocument{%
+        \renewcommand{\contentsname}{Inhalt}%
+        \renewcommand{\refname}{Literatur}%
+        \renewcommand{\figurename}{Abbildung}%
+        \renewcommand{\tablename}{Tabellen}%
+        \renewcommand{\appendixname}{Anhang}%
+        \renewcommand{\abstractname}{Abstract}}%
+  \else
+      \def\sw@L@def{Definition}\def\sw@L@thm{Theorem}\def\sw@L@proof{Proof}
+      \def\sw@L@ex{Example}\def\sw@L@idea{Intuition}\def\sw@L@rule{Properties}
+      \def\sw@L@note{Note}\def\sw@L@warn{Warning}\def\sw@L@page{p.}
+
+  \fi
 \fi
 
 % =====================================================================
